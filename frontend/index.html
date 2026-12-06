@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MedPulse AI — Last-Mile Medicine Supply Intelligence</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+  <div id="toast-container" class="toast-container" aria-live="polite" role="status"></div>
+
+  <!-- AUTHENTICATION SCREEN -->
+  <main id="auth-screen" class="auth-screen">
+    <section class="auth-hero">
+      <div class="brand-badge">
+        <span class="pulse-dot"></span>
+        <span>MEDPULSE AI · BENGALURU SUPPLY NETWORK</span>
+      </div>
+      <h1>Last-Mile Medicine Supply Intelligence</h1>
+      <p class="hero-subtitle">
+        Real-time predictive stockout prevention, FEFO batch expiry elimination,
+        smart inter-hospital redistribution, and causal AI decision intelligence across Bengaluru public hospitals.
+      </p>
+
+      <div class="hero-pillars">
+        <div class="pillar-card">
+          <strong>Predictive Runway</strong>
+          <span>Live days-to-stockout from SQLite batch &amp; burn-rate telemetry</span>
+        </div>
+        <div class="pillar-card">
+          <strong>FEFO Expiry Salvage</strong>
+          <span>Calculates at-risk units before expiration &amp; routes to deficit wards</span>
+        </div>
+        <div class="pillar-card">
+          <strong>Transfer-Aware ROP</strong>
+          <span>Net procurement planning after inter-facility redistribution</span>
+        </div>
+        <div class="pillar-card">
+          <strong>Causal AI Explainer</strong>
+          <span>Plain-English WHY, WHICH &amp; HOW reasoning with 1-click dispatch</span>
+        </div>
+      </div>
+
+      <div class="demo-credentials-box">
+        <div class="demo-creds-header">
+          <span>Evaluator Quick-Access Credentials</span>
+          <span class="pill pill-info" id="demo-password-badge">Password: loading...</span>
+        </div>
+        <div id="demo-accounts-list" class="demo-accounts-grid"></div>
+      </div>
+    </section>
+
+    <section class="auth-card-wrapper">
+      <div class="auth-card">
+        <div class="demo-cta-block">
+          <div class="demo-cta-label">Instant Evaluation Access</div>
+        <button id="demo-login-btn" class="btn btn-demo btn-full" type="button">
+          <span><span aria-hidden="true">⚡</span> One-Click Demo Login</span>
+          <small>Sign in immediately as Dr. Ananya Deshmukh (Regional Coordinator)</small>
+        </button>
+        </div>
+
+        <div class="auth-divider"><span>OR SIGN IN / REGISTER ACCOUNT</span></div>
+
+        <div class="auth-tabs" role="tablist" aria-label="Authentication Mode">
+          <button id="tab-signin" class="auth-tab active" type="button" role="tab" aria-selected="true" aria-controls="signin-form">Sign In</button>
+          <button id="tab-signup" class="auth-tab" type="button" role="tab" aria-selected="false" aria-controls="signup-form">Sign Up</button>
+        </div>
+
+        <div id="auth-error" class="alert alert-error hidden" role="alert"></div>
+
+        <!-- Sign In Form -->
+        <form id="signin-form" class="auth-form">
+          <div class="field">
+            <label for="signin-email">Work Email</label>
+            <input id="signin-email" type="email" required aria-required="true" placeholder="ananya.deshmukh@medpulse.in" />
+          </div>
+          <div class="field">
+            <label for="signin-password">Password</label>
+            <input id="signin-password" type="password" required aria-required="true" placeholder="Enter password" />
+          </div>
+          <button type="submit" class="btn btn-primary btn-full">Sign In to MedPulse AI</button>
+        </form>
+
+        <form id="signup-form" class="auth-form hidden">
+          <div class="field">
+            <label for="signup-name">Full Name</label>
+            <input id="signup-name" type="text" required aria-required="true" minlength="2" placeholder="e.g., Dr. Priya Sharma" />
+          </div>
+          <div class="field">
+            <label for="signup-email">Work Email</label>
+            <input id="signup-email" type="email" required aria-required="true" placeholder="priya.sharma@hospital.in" />
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="signup-role">Role</label>
+              <select id="signup-role">
+                <option value="Pharmacist">Pharmacist</option>
+                <option value="Supply Officer">Supply Officer</option>
+                <option value="Regional Coordinator">Regional Coordinator</option>
+                <option value="Admin">Admin</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="signup-facility">Assigned Facility</label>
+              <select id="signup-facility"></select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="signup-password">Password (min 6 chars)</label>
+            <input id="signup-password" type="password" required aria-required="true" minlength="6" aria-describedby="signup-pwd-hint" placeholder="Create password" />
+            <span id="signup-pwd-hint" class="sr-only">Minimum 6 characters required</span>
+          </div>
+          <button type="submit" class="btn btn-primary btn-full">Create Account &amp; Enter</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- MAIN APPLICATION SHELL -->
+  <div id="app-screen" class="app-shell hidden">
+    <aside class="sidebar" aria-label="Primary Sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-logo" aria-hidden="true">MP</div>
+        <div>
+          <div class="brand-title">MedPulse AI</div>
+          <div class="brand-sub">Supply Intelligence</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebar-nav" aria-label="Primary Navigation" role="tablist">
+        <button class="nav-item active" data-view="overview" type="button" role="tab" aria-selected="true" aria-controls="view-overview">
+          <span>Command Center</span>
+        </button>
+        <button class="nav-item" data-view="stockouts" type="button" role="tab" aria-selected="false" aria-controls="view-stockouts">
+          <span>Stockout Watchlist</span>
+          <span class="nav-badge badge-critical" id="nav-badge-critical">0</span>
+        </button>
+        <button class="nav-item" data-view="expiry" type="button" role="tab" aria-selected="false" aria-controls="view-expiry">
+          <span>FEFO Expiry Radar</span>
+          <span class="nav-badge badge-warning" id="nav-badge-expiry">0</span>
+        </button>
+        <button class="nav-item" data-view="transfers" type="button" role="tab" aria-selected="false" aria-controls="view-transfers">
+          <span>Smart Redistribution</span>
+          <span class="nav-badge badge-info" id="nav-badge-transfers">0</span>
+        </button>
+        <button class="nav-item" data-view="swaps" type="button" role="tab" aria-selected="false" aria-controls="view-swaps">
+          <span>Safe Medicine Swaps</span>
+          <span class="nav-badge badge-warning" id="nav-badge-swaps">0</span>
+        </button>
+        <button class="nav-item" data-view="resilience" type="button" role="tab" aria-selected="false" aria-controls="view-resilience">
+          <span>Resilience &amp; Demand</span>
+          <span class="nav-badge badge-critical" id="nav-badge-resilience">0</span>
+        </button>
+        <button class="nav-item" data-view="governance" type="button" role="tab" aria-selected="false" aria-controls="view-governance">
+          <span>Governance &amp; Sandbox</span>
+        </button>
+        <button class="nav-item" data-view="procurement" type="button" role="tab" aria-selected="false" aria-controls="view-procurement">
+          <span>Procurement Planner</span>
+          <span class="nav-badge badge-neutral" id="nav-badge-procurement">0</span>
+        </button>
+        <button class="nav-item" data-view="ai" type="button" role="tab" aria-selected="false" aria-controls="view-ai">
+          <span>AI Decision Intel</span>
+          <span class="nav-badge badge-accent" id="nav-badge-ai">0</span>
+        </button>
+        <button class="nav-item" data-view="audit" type="button" role="tab" aria-selected="false" aria-controls="view-audit">
+          <span>Audit &amp; Preferences</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-user">
+        <div class="user-avatar" id="user-avatar">AD</div>
+        <div class="user-meta">
+          <div class="user-name" id="user-full-name">—</div>
+          <div class="user-role" id="user-role-facility">—</div>
+        </div>
+        <button id="logout-btn" class="btn btn-ghost btn-sm" type="button" title="Sign Out">Sign Out</button>
+      </div>
+    </aside>
+
+    <div class="main-workspace">
+      <header class="topbar">
+        <div>
+          <h1 id="view-title">Network Command Center</h1>
+          <p id="view-subtitle" class="topbar-sub">Live SQLite-backed Bengaluru last-mile inventory telemetry</p>
+        </div>
+        <div class="topbar-controls">
+          <label for="facility-filter" class="sr-only">Filter by hospital facility</label>
+          <select id="facility-filter" class="select-control" aria-label="Filter by facility">
+            <option value="">All Facilities (Bengaluru Network)</option>
+          </select>
+          <button id="open-dispense-btn" class="btn btn-outline btn-sm" type="button">Dispense (FEFO)</button>
+          <button id="open-batch-btn" class="btn btn-outline btn-sm" type="button">+ Receive Batch</button>
+          <button id="refresh-btn" class="btn btn-primary btn-sm" type="button">Refresh Live Data</button>
+        </div>
+      </header>
+
+      <main id="main-content" tabindex="-1" class="content-area">
+        <!-- VIEW 1: OVERVIEW -->
+        <section id="view-overview" class="view-section" aria-labelledby="view-title">
+          <div id="kpi-strip" class="kpi-grid" aria-live="polite" role="status"></div>
+
+          <div class="section-block">
+            <div class="section-header">
+              <h2>Bengaluru Hospital Network Status</h2>
+              <span class="muted-note">Click any facility card to filter the intelligence views</span>
+            </div>
+            <div id="facility-cards" class="facility-grid"></div>
+          </div>
+
+          <div class="two-col-grid">
+            <div class="panel">
+              <div class="panel-header">
+                <h2>Stock Runway vs Critical Threshold</h2>
+                <span class="pill pill-neutral">Live SQLite Telemetry</span>
+              </div>
+              <div id="runway-chart" class="chart-container"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-header">
+                <h2>Top Priority AI Causal Decisions</h2>
+                <button class="btn btn-link btn-sm" data-goto="ai" type="button">View All Insights →</button>
+              </div>
+              <div id="overview-ai-feed" class="ai-compact-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: STOCKOUT WATCHLIST -->
+        <section id="view-stockouts" class="view-section hidden">
+          <div class="panel">
+            <div class="panel-header wrap">
+              <div>
+                <h2>Predictive Stockout Intelligence</h2>
+                <p id="stockout-formula-hint" class="muted-note">Days to Stockout = Usable Batch Stock ÷ Daily Consumption Rate</p>
+              </div>
+              <div class="filter-bar">
+                <label for="stockout-search" class="sr-only">Search medicine or hospital</label>
+                <input id="stockout-search" type="search" class="input-sm" placeholder="Search medicine or hospital..." />
+                <label for="stockout-ven-filter" class="sr-only">Filter by VEN clinical priority</label>
+                <select id="stockout-ven-filter" class="select-control">
+                  <option value="ALL">All VEN Priorities</option>
+                  <option value="V">V · Vital Only</option>
+                  <option value="E">E · Essential Only</option>
+                  <option value="N">N · Non-Essential Only</option>
+                </select>
+                <label for="stockout-severity-filter" class="sr-only">Filter by stockout severity</label>
+                <select id="stockout-severity-filter" class="select-control">
+                  <option value="ALL">All Severities</option>
+                  <option value="CRITICAL">Critical Only</option>
+                  <option value="WARNING">Warning Only</option>
+                  <option value="HEALTHY">Healthy Only</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <caption class="sr-only">Predictive Stockout Watchlist across facilities and medicines</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Facility &amp; Lead Staff</th>
+                    <th scope="col">Medicine</th>
+                    <th scope="col">Usable Stock</th>
+                    <th scope="col">Burn Rate / Day</th>
+                    <th scope="col">Days to Stockout</th>
+                    <th scope="col">Projected Stockout</th>
+                    <th scope="col">Severity</th>
+                    <th scope="col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="stockouts-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: FEFO EXPIRY RADAR -->
+        <section id="view-expiry" class="view-section hidden">
+          <div id="expiry-summary-banner" class="summary-banner"></div>
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Batch-Level FEFO Expiry Intelligence</h2>
+                <p class="muted-note">Sequential First-Expired-First-Out simulation calculating unconsumed units before batch expiration</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <caption class="sr-only">Batch-level FEFO Expiry Intelligence</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Batch Code</th>
+                    <th scope="col">Facility</th>
+                    <th scope="col">Medicine</th>
+                    <th scope="col">Batch Qty</th>
+                    <th scope="col">Expiry Date</th>
+                    <th scope="col">Days Left</th>
+                    <th scope="col">Consumable Before Expiry</th>
+                    <th scope="col">At-Risk Expiry Units</th>
+                    <th scope="col">Value at Risk</th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="expiry-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: SMART REDISTRIBUTION -->
+        <section id="view-transfers" class="view-section hidden">
+          <div class="panel">
+            <div class="panel-header wrap">
+              <div>
+                <h2>Smart Resource Redistribution Recommendations</h2>
+                <p class="muted-note">Matches near-expiry FEFO batches &amp; excess surplus to deficit hospitals. Approving executes an atomic SQLite transaction.</p>
+              </div>
+              <button id="open-custom-transfer-btn" class="btn btn-outline btn-sm" type="button">+ Manual Transfer</button>
+            </div>
+            <div id="transfer-recs-list" class="recs-grid"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Dispatched Inter-Facility Transfers (SQLite Ledger)</h2>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <caption class="sr-only">Dispatched Inter-Facility Transfers Ledger</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Medicine &amp; Batch</th>
+                    <th scope="col">Route</th>
+                    <th scope="col">Qty (Usable)</th>
+                    <th scope="col">Donor Shield</th>
+                    <th scope="col">Cold-Chain</th>
+                    <th scope="col">Approved By</th>
+                    <th scope="col">Challan / Sign-Off</th>
+                  </tr>
+                </thead>
+                <tbody id="transfers-history-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Bengaluru Courier &amp; Cold-Chain Corridor Matrix</h2>
+                <p class="muted-note">Enforces Shelf-Life vs. Transit Time and 2°C–8°C Insulated Holdover Guardrails</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <caption class="sr-only">Bengaluru Courier and Cold-Chain Corridor Matrix</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Corridor</th>
+                    <th scope="col">Distance</th>
+                    <th scope="col">Transit Time</th>
+                    <th scope="col">2°C–8°C Capable</th>
+                    <th scope="col">Box Holdover</th>
+                    <th scope="col">Status / Rerouter</th>
+                  </tr>
+                </thead>
+                <tbody id="routes-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4B: SAFE MEDICINE SWAPS -->
+        <section id="view-swaps" class="view-section hidden">
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Safe Medicine Swap — Therapeutic Substitution Engine</h2>
+                <p class="muted-note">Triggered automatically when a hospital faces critical stockout (&lt; 5 days) and no valid transfer exists (e.g., INN / 2×250 mg = 1×500 mg dose splits).</p>
+              </div>
+            </div>
+            <div id="swaps-list" class="recs-grid"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Approved Therapeutic Substitutions (Pharmacist Sign-Off Ledger)</h2>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <caption class="sr-only">Approved Therapeutic Substitutions Ledger</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">ID</th>
+                    <th scope="col">Facility</th>
+                    <th scope="col">Primary → Substitute</th>
+                    <th scope="col">Allocated Qty</th>
+                    <th scope="col">Dose Rule</th>
+                    <th scope="col">Pharmacist Notes</th>
+                    <th scope="col">Approved By</th>
+                  </tr>
+                </thead>
+                <tbody id="swaps-history-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4C: RESILIENCE & DEMAND OPS (FEATURES 11, 12, 13, 15) -->
+        <section id="view-resilience" class="view-section hidden">
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Broken-Fridge &amp; Heatwave Spoilage Early Warning</h2>
+                <p class="muted-note">Monitors 2°C–8°C cold-storage reliability and ambient heatwave exposure across Bengaluru hospitals</p>
+              </div>
+            </div>
+            <div id="spoilage-alerts-list" class="recs-grid"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>One-Van Multi-Stop Delivery (Milk-Run Optimizer)</h2>
+                <p class="muted-note">Bundles multiple outbound transfers from a single donor into one multi-stop courier tour</p>
+              </div>
+            </div>
+            <div id="milk-run-list" class="recs-grid"></div>
+          </div>
+
+          <div class="two-col-grid">
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>Disease Outbreak &amp; Seasonal Surge Forecaster</h2>
+                  <p class="muted-note">Toggle active surges to dynamically scale daily burn rates &amp; stockout countdowns</p>
+                </div>
+              </div>
+              <div id="surges-list" class="ai-compact-list"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header wrap">
+                <div>
+                  <h2>Upcoming Surgery &amp; Ward Admission Planner</h2>
+                  <p class="muted-note">Scheduled clinical events factored into short-term demand</p>
+                </div>
+                <button id="open-admission-btn" class="btn btn-outline btn-sm" type="button">+ Schedule Event</button>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <caption class="sr-only">Upcoming Surgery and Ward Admission Demand</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Facility</th>
+                      <th scope="col">Medicine</th>
+                      <th scope="col">Type</th>
+                      <th scope="col">Patients</th>
+                      <th scope="col">Window</th>
+                    </tr>
+                  </thead>
+                  <tbody id="admissions-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4D: GOVERNANCE & CRISIS SANDBOX (FEATURES 16-20) -->
+        <section id="view-governance" class="view-section hidden">
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Counterfactual &ldquo;What-If&rdquo; Crisis Sandbox</h2>
+                <p class="muted-note">Live comparison of network outcomes With MedPulse AI vs. Without MedPulse AI (Baseline Do-Nothing)</p>
+              </div>
+            </div>
+            <div id="counterfactual-box" class="two-col-grid"></div>
+          </div>
+
+          <div class="two-col-grid">
+            <div class="panel">
+              <div class="panel-header">
+                <h2>Diversion &amp; Burn-Rate Anomaly Detection</h2>
+              </div>
+              <div id="anomalies-list" class="ai-compact-list"></div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <h2>Supplier Delay Shift (Lead-Time Stress Test)</h2>
+              </div>
+              <div id="supplier-delay-box" class="prefs-form"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: PROCUREMENT PLANNER -->
+        <section id="view-procurement" class="view-section hidden">
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>Intelligent Procurement Planning (Transfer-Aware ROP)</h2>
+                <p class="muted-note">ROP = (Daily Rate × Lead Time) + Safety Stock. Accounts for net incoming/outgoing transfers to prevent over-ordering.</p>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <caption class="sr-only">Intelligent Procurement Planning Table</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Facility</th>
+                    <th scope="col">Medicine</th>
+                    <th scope="col">On Hand</th>
+                    <th scope="col">ROP (LT + Safety)</th>
+                    <th scope="col">Net Transfer Adj.</th>
+                    <th scope="col">Effective Stock</th>
+                    <th scope="col">Remaining Deficit</th>
+                    <th scope="col">Rec. Order Qty</th>
+                    <th scope="col">Est. Cost</th>
+                    <th scope="col">Status / Action</th>
+                  </tr>
+                </thead>
+                <tbody id="procurement-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Purchase Orders (SQLite Ledger)</h2>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <caption class="sr-only">Purchase Orders Ledger</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">PO #</th>
+                    <th scope="col">Facility</th>
+                    <th scope="col">Medicine</th>
+                    <th scope="col">Qty</th>
+                    <th scope="col">Total Cost</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Approved By</th>
+                    <th scope="col">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="po-history-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 6: AI DECISION INTELLIGENCE -->
+        <section id="view-ai" class="view-section hidden">
+          <div class="panel">
+            <div class="panel-header">
+              <div>
+                <h2>AI Decision Intelligence — Plain-English Causal Explainer</h2>
+                <p class="muted-note">Live causal synthesis of WHY shortages/expiries occur, WHICH facilities &amp; staff are involved, and HOW each action reduces risk.</p>
+              </div>
+            </div>
+            <div id="ai-insights-full" class="ai-cards-grid"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 7: AUDIT & PREFERENCES -->
+        <section id="view-audit" class="view-section hidden">
+          <div class="two-col-grid">
+            <div class="panel">
+              <div class="panel-header">
+                <h2>User Alert Threshold Preferences</h2>
+                <span class="pill pill-info">Saved in SQLite</span>
+              </div>
+              <form id="preferences-form" class="prefs-form">
+                <div class="field">
+                  <label for="pref-critical-days">Critical Stockout Threshold (Days)</label>
+                  <input id="pref-critical-days" type="number" min="1" max="30" required aria-required="true" aria-describedby="pref-crit-hint" />
+                  <span id="pref-crit-hint" class="sr-only">Enter days between 1 and 30</span>
+                </div>
+                <div class="field">
+                  <label for="pref-warning-days">Warning Stockout Threshold (Days)</label>
+                  <input id="pref-warning-days" type="number" min="2" max="60" required aria-required="true" aria-describedby="pref-warn-hint" />
+                  <span id="pref-warn-hint" class="sr-only">Enter days between 2 and 60</span>
+                </div>
+                <div class="field">
+                  <label for="pref-expiry-window">FEFO Expiry Alert Window (Days)</label>
+                  <input id="pref-expiry-window" type="number" min="5" max="180" required aria-required="true" aria-describedby="pref-exp-hint" />
+                  <span id="pref-exp-hint" class="sr-only">Enter days between 5 and 180</span>
+                </div>
+                <label for="pref-compact-view" class="checkbox-row">
+                  <input id="pref-compact-view" type="checkbox" />
+                  <span>Compact table density</span>
+                </label>
+                <button type="submit" class="btn btn-primary">Save Preferences &amp; Recalculate</button>
+              </form>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <h2>Active Account Session</h2>
+              </div>
+              <div id="account-details-box" class="account-details"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h2>Immutable Supply Chain Audit Trail</h2>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <caption class="sr-only">Immutable Supply Chain Audit Trail</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Time (UTC)</th>
+                    <th scope="col">Event</th>
+                    <th scope="col">User &amp; Role</th>
+                    <th scope="col">Facility</th>
+                    <th scope="col">Summary</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+      <footer class="app-footer">
+        <span>MedPulse AI · Last-Mile Medicine Supply Intelligence · Bengaluru Public Hospital Network</span>
+      </footer>
+    </div>
+  </div>
+
+  <!-- MODAL -->
+  <div id="modal-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modal-title">Modal</h2>
+        <button id="modal-close-btn" class="btn btn-ghost btn-sm" type="button" aria-label="Close dialog"><span aria-hidden="true">✕</span></button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>
