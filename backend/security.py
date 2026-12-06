@@ -7,7 +7,7 @@ import hashlib
 import hmac
 import json
 import secrets
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from backend.config import (
@@ -70,7 +70,7 @@ def _b64url_decode(data: str) -> bytes:
 
 def create_access_token(user_id: int, email: str, role: str) -> str:
     """Create a signed HS256 JWT token for an authenticated user."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     exp = now + timedelta(hours=TOKEN_EXPIRY_HOURS)
     header = {"alg": "HS256", "typ": "JWT"}
     payload = {
@@ -102,7 +102,7 @@ def decode_access_token(token: str) -> dict[str, Any] | None:
         if not hmac.compare_digest(expected_sig, actual_sig):
             return None
         payload = json.loads(_b64url_decode(payload_part).decode("utf-8"))
-        if int(payload.get("exp", 0)) < int(datetime.now(timezone.utc).timestamp()):
+        if int(payload.get("exp", 0)) < int(datetime.now(UTC).timestamp()):
             return None
         return payload
     except (ValueError, TypeError, json.JSONDecodeError):

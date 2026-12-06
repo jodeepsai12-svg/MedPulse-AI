@@ -53,7 +53,14 @@ app.add_exception_handler(StarletteHTTPException, http_exception_handler)
 app.add_exception_handler(HTTPException, http_exception_handler)
 app.add_exception_handler(Exception, unhandled_exception_handler)
 
-for router in (auth.router, inventory.router, intelligence.router, transfers.router, simulation.router, audit.router):
+for router in (
+    auth.router,
+    inventory.router,
+    intelligence.router,
+    transfers.router,
+    simulation.router,
+    audit.router,
+):
     app.include_router(router)
 
 
@@ -65,7 +72,12 @@ def health_check() -> dict[str, object]:
         conn.execute("SELECT 1").fetchone()
         fac_cnt = conn.execute("SELECT COUNT(*) AS c FROM facilities").fetchone()["c"]
         med_cnt = conn.execute("SELECT COUNT(*) AS c FROM medicines").fetchone()["c"]
-    return {"status": "healthy", "database": "connected", "facilities": fac_cnt, "medicines": med_cnt}
+    return {
+        "status": "healthy",
+        "database": "connected",
+        "facilities": fac_cnt,
+        "medicines": med_cnt,
+    }
 
 
 if FRONTEND_DIR.exists():

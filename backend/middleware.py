@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
+logger = logging.getLogger("medpulse.api")
 
 CSP_POLICY = (
     "default-src 'self'; "
@@ -27,7 +31,7 @@ async def security_and_cache_headers(request: Request, call_next: object) -> Res
     path = request.url.path
     if path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
-    elif path.startswith("/static/") and (path.endswith(".js") or path.endswith(".css")):
+    elif path.startswith("/static/") and path.endswith((".js", ".css")):
         response.headers["Cache-Control"] = "public, max-age=3600"
     return response
 
@@ -35,20 +39,35 @@ async def security_and_cache_headers(request: Request, call_next: object) -> Res
 async def validation_exception_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
     """Return structured JSON 422 validation errors without exposing internal paths."""
     errors = [
-        {"loc": list(err.get("loc", [])), "msg": err.get("msg", "Invalid value"), "type": err.get("type", "value_error")}
+        {
+            "loc": list(err.get("loc", [])),
+            "msg": err.get("msg", "Invalid value"),
+            "type": err.get("type", "value_error"),
+        }
         for err in exc.errors()
     ]
-    return JSONResponse(status_code=422, content={"detail": errors, "error_code": "VALIDATION_ERROR"})
+    return JSONResponse(
+        status_code=422, content={"detail": errors, "error_code": "VALIDATION_ERROR"}
+    )
 
 
-async def http_exception_handler(_: Request, exc: StarletteHTTPException | HTTPException) -> JSONResponse:
+async def http_exception_handler(
+    _: Request, exc: StarletteHTTPException | HTTPException
+) -> JSONResponse:
     """Return consistent JSON error payload for HTTPException responses."""
-    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail, "error_code": f"HTTP_{exc.status_code}"})
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.detail, "error_code": f"HTTP_{exc.status_code}"},
+    )
 
 
-async def unhandled_exception_handler(_: Request, __: Exception) -> JSONResponse:
-    """Prevent leaking tracebacks, file paths, or SQLite internals on 500 errors."""
+async def unhandled_exception_handler(request: Request, _: Exception) -> JSONResponse:
+    """Log unhandled errors internally and return a safe 500 JSON payload."""
+    logger.exception("Unhandled exception on %s %s", request.method, request.url.path)
     return JSONResponse(
         status_code=500,
-        content={"detail": "An unexpected internal server error occurred.", "error_code": "INTERNAL_SERVER_ERROR"},
+        content={
+            "detail": "An unexpected internal server error occurred.",
+            "error_code": "INTERNAL_SERVER_ERROR",
+        },
     )

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import sqlite3
+from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -32,10 +34,8 @@ def _parse_preferences(raw_json: str | None) -> UserPreferences:
     """Parse stored JSON preferences with safe defaults."""
     merged = dict(DEFAULT_USER_PREFERENCES)
     if raw_json:
-        try:
+        with contextlib.suppress(json.JSONDecodeError):
             merged.update(json.loads(raw_json))
-        except json.JSONDecodeError:
-            pass
     return UserPreferences(**merged)
 
 
@@ -82,26 +82,57 @@ def _resolve_facility_id(conn: sqlite3.Connection, facility_id: int | None) -> i
     return int(default_fac["id"]) if default_fac else None
 
 
+def _require_user(conn: sqlite3.Connection, user_id: int) -> UserResponse:
+    """Fetch user or raise HTTP 404 if missing."""
+    user = fetch_user_by_id(conn, user_id)
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found.")
+    return user
+
+
+def _insert_user_row(
+    conn: sqlite3.Connection, payload: RegisterRequest, email: str, name: str, fid: int | None
+) -> int:
+    """Insert user row into SQLite and return new user id."""
+    cur = conn.execute(
+        "INSERT INTO users (email, password_hash, full_name, role, facility_id, preferences_json, is_demo_user, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)",
+        (
+            email,
+            hash_password(payload.password),
+            name,
+            payload.role,
+            fid,
+            json.dumps(DEFAULT_USER_PREFERENCES),
+            utc_now_iso(),
+        ),
+    )
+    return int(cur.lastrowid)
+
+
 def register_user(payload: RegisterRequest) -> AuthResponse:
     """Create a new user with salted scrypt password hash and persist in SQLite."""
-    email = payload.email.strip().lower()
+    email, name = payload.email.strip().lower(), payload.full_name.strip()
     with get_db() as conn:
         if conn.execute("SELECT id FROM users WHERE LOWER(email) = ?", (email,)).fetchone():
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists.")
-        facility_id = _resolve_facility_id(conn, payload.facility_id)
-        cur = conn.execute(
-            "INSERT INTO users (email, password_hash, full_name, role, facility_id, preferences_json, is_demo_user, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)",
-            (email, hash_password(payload.password), payload.full_name.strip(), payload.role, facility_id, json.dumps(DEFAULT_USER_PREFERENCES), utc_now_iso()),
-        )
-        uid = int(cur.lastrowid)
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="An account with this email already exists.",
+            )
+        fid = _resolve_facility_id(conn, payload.facility_id)
+        uid = _insert_user_row(conn, payload, email, name, fid)
         record_audit_log(
-            conn, event_type="USER_REGISTERED", entity_type="user", entity_id=uid,
-            user_id=uid, user_name=payload.full_name.strip(), user_role=payload.role,
-            facility_id=facility_id, summary=f"Registered new user {payload.full_name.strip()} ({payload.role})",
+            conn,
+            event_type="USER_REGISTERED",
+            entity_type="user",
+            entity_id=uid,
+            user_id=uid,
+            user_name=name,
+            user_role=payload.role,
+            facility_id=fid,
+            summary=f"Registered new user {name} ({payload.role})",
             details={"email": email},
         )
-        user = fetch_user_by_id(conn, uid)
-        assert user is not None
+        user = _require_user(conn, uid)
     return AuthResponse(access_token=create_access_token(user.id, user.email, user.role), user=user)
 
 
@@ -118,8 +149,7 @@ def authenticate_user(payload: LoginRequest) -> AuthResponse:
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid email or password.",
             )
-        user = fetch_user_by_id(conn, int(row["id"]))
-        assert user is not None
+        user = _require_user(conn, int(row["id"]))
     return AuthResponse(
         access_token=create_access_token(user.id, user.email, user.role),
         user=user,
@@ -134,16 +164,18 @@ def demo_login(email: str | None = None) -> AuthResponse:
                 "SELECT id FROM users WHERE LOWER(email) = ?", (email.strip().lower(),)
             ).fetchone()
         else:
-            row = conn.execute(
-                "SELECT id FROM users WHERE is_demo_user = 1 ORDER BY id LIMIT 1"
-            ).fetchone() or conn.execute("SELECT id FROM users ORDER BY id LIMIT 1").fetchone()
+            row = (
+                conn.execute(
+                    "SELECT id FROM users WHERE is_demo_user = 1 ORDER BY id LIMIT 1"
+                ).fetchone()
+                or conn.execute("SELECT id FROM users ORDER BY id LIMIT 1").fetchone()
+            )
         if not row:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="No pre-seeded demo user found.",
             )
-        user = fetch_user_by_id(conn, int(row["id"]))
-        assert user is not None
+        user = _require_user(conn, int(row["id"]))
     return AuthResponse(
         access_token=create_access_token(user.id, user.email, user.role),
         user=user,
@@ -165,14 +197,13 @@ def update_user_preferences(user_id: int, updates: UpdatePreferencesRequest) -> 
             "UPDATE users SET preferences_json = ? WHERE id = ?",
             (validated.model_dump_json(), user_id),
         )
-        updated = fetch_user_by_id(conn, user_id)
-        assert updated is not None
-        return updated
+        return _require_user(conn, user_id)
 
 
-def get_current_user(
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-) -> UserResponse:
+BearerCredentials = Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)]
+
+
+def get_current_user(credentials: BearerCredentials) -> UserResponse:
     """FastAPI dependency enforcing valid bearer token backed by SQLite."""
     if not credentials or credentials.scheme.lower() != "bearer":
         raise HTTPException(
@@ -200,3 +231,6 @@ def get_current_user(
             detail="User account no longer exists.",
         )
     return user
+
+
+CurrentUser = Annotated[UserResponse, Depends(get_current_user)]

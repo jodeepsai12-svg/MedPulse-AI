@@ -1,8 +1,7 @@
 """Shared pytest fixtures providing isolated SQLite test databases."""
 
-import os
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
 from backend.main import app
 from backend.seed import seed_database

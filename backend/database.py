@@ -6,7 +6,7 @@ import json
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +16,7 @@ from backend.db_schema import MIGRATIONS, SCHEMA_SQL
 
 def utc_now_iso() -> str:
     """Return current UTC timestamp in ISO-8601 format."""
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def create_connection(db_path: str | None = None) -> sqlite3.Connection:
@@ -66,6 +66,47 @@ def init_db(db_path: str | None = None) -> None:
         _migrate_schema(conn)
 
 
+_FETCH_BY_ID_SQL: dict[str, str] = {
+    "facilities": "SELECT * FROM facilities WHERE id = ?",
+    "medicines": "SELECT * FROM medicines WHERE id = ?",
+    "batches": "SELECT * FROM batches WHERE id = ?",
+    "transfers": "SELECT * FROM transfers WHERE id = ?",
+    "facility_routes": "SELECT * FROM facility_routes WHERE id = ?",
+    "outbreak_surges": "SELECT * FROM outbreak_surges WHERE id = ?",
+    "procurement_orders": "SELECT * FROM procurement_orders WHERE id = ?",
+}
+
+
+def fetch_or_404(
+    conn: sqlite3.Connection,
+    table: str,
+    row_id: int,
+    label: str,
+) -> sqlite3.Row:
+    """Fetch a row by primary key from an allowlisted table or raise HTTP 404."""
+    from fastapi import HTTPException
+
+    sql = _FETCH_BY_ID_SQL.get(table)
+    if sql is None:
+        raise ValueError(f"Unsupported lookup table: {table}")
+    row = conn.execute(sql, (row_id,)).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail=f"{label} not found.")
+    return row
+
+
+def fetch_facility_and_medicine(
+    conn: sqlite3.Connection,
+    facility_id: int,
+    medicine_id: int,
+) -> tuple[sqlite3.Row, sqlite3.Row]:
+    """Fetch both facility and medicine rows or raise HTTP 404."""
+    return (
+        fetch_or_404(conn, "facilities", facility_id, "Facility"),
+        fetch_or_404(conn, "medicines", medicine_id, "Medicine"),
+    )
+
+
 def record_audit_log(
     conn: sqlite3.Connection,
     *,
@@ -88,8 +129,16 @@ def record_audit_log(
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
-            event_type, entity_type, entity_id, user_id, user_name,
-            user_role, facility_id, summary, json.dumps(details or {}), utc_now_iso(),
+            event_type,
+            entity_type,
+            entity_id,
+            user_id,
+            user_name,
+            user_role,
+            facility_id,
+            summary,
+            json.dumps(details or {}),
+            utc_now_iso(),
         ),
     )
     return int(cursor.lastrowid)

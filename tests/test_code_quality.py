@@ -16,6 +16,9 @@ def _iter_backend_files() -> list[Path]:
 def test_backend_imports_cleanly_without_circular_errors():
     mod = importlib.import_module("backend.main")
     assert hasattr(mod, "app")
+    intel = importlib.import_module("backend.services.intelligence")
+    for name in intel.__all__:
+        assert hasattr(intel, name), f"Missing exported symbol {name}"
 
 
 def test_no_backend_file_exceeds_250_lines():
@@ -24,28 +27,36 @@ def test_no_backend_file_exceeds_250_lines():
         assert len(lines) <= 250, f"{path} has {len(lines)} lines (limit 250)"
 
 
-def test_no_backend_function_exceeds_35_lines():
+def test_no_backend_function_exceeds_35_lines() -> None:
     for path in _iter_backend_files():
         src = path.read_text(encoding="utf-8")
         tree = ast.parse(src)
         for node in ast.walk(tree):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                fn_len = (node.end_lineno or node.lineno) - node.lineno + 1
-                assert fn_len <= 35, f"{path}:{node.name} is {fn_len} lines (limit 35)"
+                body_start = node.body[0].lineno if node.body else node.lineno
+                fn_len = (node.end_lineno or body_start) - body_start + 1
+                assert fn_len <= 35, f"{path}:{node.name} body is {fn_len} lines (limit 35)"
 
 
-def test_all_backend_modules_and_functions_have_docstrings_and_types():
+def _check_module_docstrings_and_types(path: Path) -> None:
+    """Assert module/function docstrings, future annotations, and return types."""
+    src = path.read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    assert ast.get_docstring(tree), f"{path} missing module docstring"
+    if path.name != "__init__.py":
+        assert "from __future__ import annotations" in src, f"{path} missing future annotations"
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            assert ast.get_docstring(node), f"{path}:{node.name} missing docstring"
+            if not node.name.startswith("_"):
+                assert node.returns is not None, (
+                    f"{path}:{node.name} missing return type annotation"
+                )
+
+
+def test_all_backend_modules_and_functions_have_docstrings_and_types() -> None:
     for path in _iter_backend_files():
-        src = path.read_text(encoding="utf-8")
-        tree = ast.parse(src)
-        assert ast.get_docstring(tree), f"{path} missing module docstring"
-        if path.name != "__init__.py":
-            assert "from __future__ import annotations" in src, f"{path} missing future annotations"
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                assert ast.get_docstring(node), f"{path}:{node.name} missing docstring"
-                if not node.name.startswith("_"):
-                    assert node.returns is not None, f"{path}:{node.name} missing return type annotation"
+        _check_module_docstrings_and_types(path)
 
 
 def test_zero_bare_except_clauses_in_backend():

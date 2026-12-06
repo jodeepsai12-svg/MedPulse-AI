@@ -200,45 +200,71 @@ function openAdmissionModal() {
   });
 }
 
+/** Download a digital transfer challan text file for a dispatched transfer. */
+async function downloadChallan(tid) {
+  try {
+    const ch = (await apiRequest(`/api/transfers/${tid}/challan`)).challan;
+    const text = [
+      "MEDPULSE AI — DIGITAL TRANSFER CHALLAN",
+      `Challan No: ${ch.challan_number || `CHLN-${ch.id}`}`,
+      `Medicine: ${ch.medicine_name} (${ch.medicine_code})`,
+      `Batch: ${ch.batch_code} | Exp: ${ch.expiry_date} | Qty: ${ch.quantity} ${ch.unit}`,
+      `From: ${ch.source_facility_name} (${ch.source_staff})`,
+      `To: ${ch.target_facility_name} (${ch.target_staff})`,
+      `Approved By: ${ch.approved_by_name} (${ch.approved_by_role})`,
+      `Coordinator Sign-Off: ${ch.coordinator_name || "Pending"}`,
+    ].join("\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+    a.download = `${ch.challan_number || `challan-${tid}`}.txt`;
+    a.click();
+    showToast(`Downloaded ${a.download}`);
+  } catch (err) { showToast(err.message, true); }
+}
+
+/** Open modal to update a facility medicine's daily consumption rate. */
+function openEditRateModal(raw) {
+  const [fid, mid, curr] = raw.split(":");
+  openModal("Update Daily Consumption Rate", `<form id="modal-rate-form" class="modal-form"><div class="field"><label for="mr-val">New Daily Consumption Rate (units/day)</label><input id="mr-val" type="number" step="0.05" min="0" required aria-required="true" value="${curr}" /></div><button type="submit" class="btn btn-primary">Save Rate &amp; Recalculate</button></form>`);
+  document.getElementById("modal-rate-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    try {
+      await apiRequest("/api/inventory/consumption-rate", { method: "PATCH", body: JSON.stringify({ facility_id: Number(fid), medicine_id: Number(mid), daily_consumption_rate: Number(document.getElementById("mr-val").value) }) });
+      closeModal();
+      showToast("Consumption rate updated.");
+      await refreshDashboard();
+    } catch (err) { showToast(err.message, true); }
+  });
+}
+
+const DELEGATED_ACTIONS = [
+  ["[data-coord-signoff]", async (el) => { const res = await apiRequest(`/api/transfers/${Number(el.dataset.coordSignoff)}/coordinator-signoff`, { method: "POST" }); showToast(`Dual-tier sign-off recorded by ${res.coordinator_approved_by}.`); }],
+  ["[data-toggle-route]", async (el) => { const [id, st] = el.dataset.toggleRoute.split(":"); await apiRequest(`/api/routes/${id}/disruption`, { method: "PATCH", body: JSON.stringify({ is_disrupted: st === "1", disruption_reason: "Monsoon Highway Flooding" }) }); showToast(st === "1" ? "Route marked disrupted — rerouter active." : "Route restored."); }],
+  ["[data-thermal]", async (el) => { const [fid, fs, ft, at, hw] = el.dataset.thermal.split(":"); await apiRequest(`/api/facilities/${fid}/thermal`, { method: "PATCH", body: JSON.stringify({ fridge_status: fs, fridge_temp_c: Number(ft), ambient_temp_c: Number(at), heatwave_alert: hw === "1" }) }); showToast(`Updated facility thermal status to ${fs}.`); }],
+  ["[data-toggle-surge]", async (el) => { const [sid, act] = el.dataset.toggleSurge.split(":"); await apiRequest(`/api/surges/${sid}`, { method: "PATCH", body: JSON.stringify({ is_active: act === "1" }) }); showToast("Outbreak surge forecast updated."); }],
+  ["[data-approve-swap]", async (el) => { const idx = Number(el.dataset.approveSwap), sw = state.dashboard.substitutions[idx], notes = document.getElementById(`swap-notes-${idx}`)?.value?.trim() || sw.pharmacist_signoff_notes; const res = await apiRequest("/api/substitutions/approve", { method: "POST", body: JSON.stringify({ facility_id: sw.facility_id, primary_medicine_id: sw.primary_medicine_id, substitute_medicine_id: sw.substitute_medicine_id, primary_quantity_equivalent: sw.recommended_primary_equivalent, pharmacist_notes: notes }) }); showToast(`Clinical Swap #${res.swap_id} approved.`); }],
+  ["[data-approve-rec]", async (el) => { const r = state.dashboard.transfer_recommendations[Number(el.dataset.approveRec)]; const res = await apiRequest("/api/transfers/approve", { method: "POST", body: JSON.stringify({ source_facility_id: r.source_facility_id, target_facility_id: r.target_facility_id, medicine_id: r.medicine_id, source_batch_id: r.source_batch_id, quantity: r.recommended_quantity, rationale: r.rationale }) }); showToast(`Dispatched ${res.quantity} ${r.unit} of ${res.medicine_name} to ${res.target_facility_name}.`); }],
+  ["[data-approve-po]", async (el) => { const p = state.dashboard.procurement_plan[Number(el.dataset.approvePo)]; const res = await apiRequest("/api/procurement/order", { method: "POST", body: JSON.stringify({ facility_id: p.facility_id, medicine_id: p.medicine_id, quantity: p.recommended_order_qty, rationale: `ROP replenishment: ${p.current_stock} <= ${p.reorder_point}` }) }); showToast(`PO #${res.order_id} approved for ${res.facility_name}.`); }],
+  ["[data-receive-po]", async (el) => { const res = await apiRequest(`/api/procurement/${Number(el.dataset.receivePo)}/receive`, { method: "POST" }); showToast(`PO #${res.order_id} received into batch ${res.batch_code}.`); }],
+  ["[data-ai-action]", async (el) => { const kind = el.dataset.aiAction, payload = JSON.parse(el.dataset.payload); const res = await apiRequest(kind === "TRANSFER" ? "/api/transfers/approve" : "/api/procurement/order", { method: "POST", body: JSON.stringify(payload) }); showToast(kind === "TRANSFER" ? `AI Transfer Dispatched: ${res.quantity} units.` : `AI Purchase Order #${res.order_id} approved.`); }],
+];
+
 /** Handle delegated action clicks across dashboard cards and ledgers. */
 async function handleDelegatedClick(e) {
   const gotoBtn = e.target.closest("[data-goto]");
   if (gotoBtn) { switchView(gotoBtn.dataset.goto); return; }
   const facCard = e.target.closest("[data-facility-card]");
   if (facCard) { state.selectedFacilityId = state.selectedFacilityId === facCard.dataset.facilityCard ? "" : facCard.dataset.facilityCard; await refreshDashboard(); return; }
-  if (e.target.closest("[data-download-challan]")) {
-    const tid = Number(e.target.closest("[data-download-challan]").dataset.downloadChallan);
-    try {
-      const ch = (await apiRequest(`/api/transfers/${tid}/challan`)).challan;
-      const text = [`MEDPULSE AI — DIGITAL TRANSFER CHALLAN`, `Challan No: ${ch.challan_number || `CHLN-${ch.id}`}`, `Medicine: ${ch.medicine_name} (${ch.medicine_code})`, `Batch: ${ch.batch_code} | Exp: ${ch.expiry_date} | Qty: ${ch.quantity} ${ch.unit}`, `From: ${ch.source_facility_name} (${ch.source_staff})`, `To: ${ch.target_facility_name} (${ch.target_staff})`, `Approved By: ${ch.approved_by_name} (${ch.approved_by_role})`, `Coordinator Sign-Off: ${ch.coordinator_name || "Pending"}`].join("\n");
-      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" })); a.download = `${ch.challan_number || `challan-${tid}`}.txt`; a.click(); showToast(`Downloaded ${a.download}`);
-    } catch (err) { showToast(err.message, true); }
-    return;
-  }
-  const mapHandlers = [
-    ["[data-coord-signoff]", async (el) => { const res = await apiRequest(`/api/transfers/${Number(el.dataset.coordSignoff)}/coordinator-signoff`, { method: "POST" }); showToast(`Dual-tier sign-off recorded by ${res.coordinator_approved_by}.`); }],
-    ["[data-toggle-route]", async (el) => { const [id, st] = el.dataset.toggleRoute.split(":"); await apiRequest(`/api/routes/${id}/disruption`, { method: "PATCH", body: JSON.stringify({ is_disrupted: st === "1", disruption_reason: "Monsoon Highway Flooding" }) }); showToast(st === "1" ? "Route marked disrupted — rerouter active." : "Route restored."); }],
-    ["[data-thermal]", async (el) => { const [fid, fs, ft, at, hw] = el.dataset.thermal.split(":"); await apiRequest(`/api/facilities/${fid}/thermal`, { method: "PATCH", body: JSON.stringify({ fridge_status: fs, fridge_temp_c: Number(ft), ambient_temp_c: Number(at), heatwave_alert: hw === "1" }) }); showToast(`Updated facility thermal status to ${fs}.`); }],
-    ["[data-toggle-surge]", async (el) => { const [sid, act] = el.dataset.toggleSurge.split(":"); await apiRequest(`/api/surges/${sid}`, { method: "PATCH", body: JSON.stringify({ is_active: act === "1" }) }); showToast("Outbreak surge forecast updated."); }],
-    ["[data-approve-swap]", async (el) => { const idx = Number(el.dataset.approveSwap), sw = state.dashboard.substitutions[idx], notes = document.getElementById(`swap-notes-${idx}`)?.value?.trim() || sw.pharmacist_signoff_notes; const res = await apiRequest("/api/substitutions/approve", { method: "POST", body: JSON.stringify({ facility_id: sw.facility_id, primary_medicine_id: sw.primary_medicine_id, substitute_medicine_id: sw.substitute_medicine_id, primary_quantity_equivalent: sw.recommended_primary_equivalent, pharmacist_notes: notes }) }); showToast(`Clinical Swap #${res.swap_id} approved.`); }],
-    ["[data-approve-rec]", async (el) => { const r = state.dashboard.transfer_recommendations[Number(el.dataset.approveRec)]; const res = await apiRequest("/api/transfers/approve", { method: "POST", body: JSON.stringify({ source_facility_id: r.source_facility_id, target_facility_id: r.target_facility_id, medicine_id: r.medicine_id, source_batch_id: r.source_batch_id, quantity: r.recommended_quantity, rationale: r.rationale }) }); showToast(`Dispatched ${res.quantity} ${r.unit} of ${res.medicine_name} to ${res.target_facility_name}.`); }],
-    ["[data-approve-po]", async (el) => { const p = state.dashboard.procurement_plan[Number(el.dataset.approvePo)]; const res = await apiRequest("/api/procurement/order", { method: "POST", body: JSON.stringify({ facility_id: p.facility_id, medicine_id: p.medicine_id, quantity: p.recommended_order_qty, rationale: `ROP replenishment: ${p.current_stock} <= ${p.reorder_point}` }) }); showToast(`PO #${res.order_id} approved for ${res.facility_name}.`); }],
-    ["[data-receive-po]", async (el) => { const res = await apiRequest(`/api/procurement/${Number(el.dataset.receivePo)}/receive`, { method: "POST" }); showToast(`PO #${res.order_id} received into batch ${res.batch_code}.`); }],
-    ["[data-ai-action]", async (el) => { const kind = el.dataset.aiAction, payload = JSON.parse(el.dataset.payload); const res = await apiRequest(kind === "TRANSFER" ? "/api/transfers/approve" : "/api/procurement/order", { method: "POST", body: JSON.stringify(payload) }); showToast(kind === "TRANSFER" ? `AI Transfer Dispatched: ${res.quantity} units.` : `AI Purchase Order #${res.order_id} approved.`); }],
-  ];
-  for (const [sel, fn] of mapHandlers) {
+  const challanBtn = e.target.closest("[data-download-challan]");
+  if (challanBtn) { await downloadChallan(Number(challanBtn.dataset.downloadChallan)); return; }
+  for (const [sel, fn] of DELEGATED_ACTIONS) {
     const target = e.target.closest(sel);
     if (target) { try { await fn(target); await refreshDashboard(); } catch (err) { showToast(err.message, true); } return; }
   }
   if (e.target.id === "sd-apply-btn") {
     try { await apiRequest(`/api/medicines/${Number(document.getElementById("sd-med").value)}/delay`, { method: "PATCH", body: JSON.stringify({ supplier_delay_days: Number(document.getElementById("sd-days").value) }) }); showToast("Supplier delay shift applied."); await refreshDashboard(); } catch (err) { showToast(err.message, true); }
   } else if (e.target.closest("[data-edit-rate]")) {
-    const [fid, mid, curr] = e.target.closest("[data-edit-rate]").dataset.editRate.split(":");
-    openModal("Update Daily Consumption Rate", `<form id="modal-rate-form" class="modal-form"><div class="field"><label for="mr-val">New Daily Consumption Rate (units/day)</label><input id="mr-val" type="number" step="0.05" min="0" required aria-required="true" value="${curr}" /></div><button type="submit" class="btn btn-primary">Save Rate &amp; Recalculate</button></form>`);
-    document.getElementById("modal-rate-form").addEventListener("submit", async (ev) => {
-      ev.preventDefault();
-      try { await apiRequest("/api/inventory/consumption-rate", { method: "PATCH", body: JSON.stringify({ facility_id: Number(fid), medicine_id: Number(mid), daily_consumption_rate: Number(document.getElementById("mr-val").value) }) }); closeModal(); showToast("Consumption rate updated."); await refreshDashboard(); } catch (err) { showToast(err.message, true); }
-    });
+    openEditRateModal(e.target.closest("[data-edit-rate]").dataset.editRate);
   }
 }
 

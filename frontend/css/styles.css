@@ -8,6 +8,8 @@
   --text-muted: #b0c0d4;
   --primary: #0ea5e9;
   --primary-hover: #0284c7;
+  --focus-ring: #2563eb;
+  --white: #ffffff;
   --accent: #14b8a6;
   --critical: #ef4444;
   --critical-bg: rgba(239, 68, 68, 0.14);
@@ -28,8 +30,8 @@
   position: absolute;
   left: -9999px;
   top: 0;
-  background: #2563eb;
-  color: #ffffff;
+  background: var(--focus-ring);
+  color: var(--white);
   padding: 10px 16px;
   z-index: 1000;
   font-weight: 700;
@@ -50,7 +52,7 @@
 }
 
 :focus-visible {
-  outline: 3px solid #2563eb;
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
 

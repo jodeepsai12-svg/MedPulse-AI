@@ -19,8 +19,7 @@ def test_full_supply_lifecycle_persistence(client):
     # 2. Fetch procurement plan and place a real PO for Ceftriaxone IV at Facility B
     plan = client.get("/api/procurement", headers=headers).json()["procurement_plan"]
     po_target = next(
-        p for p in plan
-        if p["facility_code"] == "FAC-B" and p["medicine_name"] == "Ceftriaxone IV"
+        p for p in plan if p["facility_code"] == "FAC-B" and p["medicine_name"] == "Ceftriaxone IV"
     )
     qty_ordered = po_target["recommended_order_qty"]
     before_stock = po_target["current_stock"]
@@ -46,7 +45,8 @@ def test_full_supply_lifecycle_persistence(client):
 
     stockouts = client.get("/api/stockouts", headers=headers).json()["stockouts"]
     updated_row = next(
-        s for s in stockouts
+        s
+        for s in stockouts
         if s["facility_code"] == "FAC-B" and s["medicine_name"] == "Ceftriaxone IV"
     )
     assert updated_row["current_stock"] == before_stock + qty_ordered
@@ -76,7 +76,8 @@ def test_full_supply_lifecycle_persistence(client):
     assert rate_res.status_code == 200
 
     final_row = next(
-        s for s in client.get("/api/stockouts", headers=headers).json()["stockouts"]
+        s
+        for s in client.get("/api/stockouts", headers=headers).json()["stockouts"]
         if s["facility_code"] == "FAC-B" and s["medicine_name"] == "Ceftriaxone IV"
     )
     expected_stock = before_stock + qty_ordered - 5.0

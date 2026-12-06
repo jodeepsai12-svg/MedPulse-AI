@@ -86,7 +86,9 @@ def test_feature6_shelf_life_vs_travel_time_viability(client, demo_headers):
 
 def test_feature7_donor_safety_shield_enforces_14_day_buffer(client, demo_headers):
     # All recommended transfers must keep donor_days_after >= 14.0
-    recs = client.get("/api/transfers/recommendations", headers=demo_headers).json()["recommendations"]
+    recs = client.get("/api/transfers/recommendations", headers=demo_headers).json()[
+        "recommendations"
+    ]
     assert len(recs) > 0
     for rec in recs:
         if rec["donor_days_after"] is not None:
@@ -123,7 +125,8 @@ def test_feature8_safe_medicine_swap_and_pharmacist_signoff(client, demo_headers
 
     # Amoxicillin 500mg at Victoria (3.0d < 5d, no valid transfer) -> Amoxicillin 250mg (2:1 dose split)
     amox_swap = next(
-        s for s in subs
+        s
+        for s in subs
         if s["facility_code"] == "FAC-A" and s["primary_medicine_name"] == "Amoxicillin 500mg"
     )
     assert amox_swap["primary_days_to_stockout"] == 3.0
@@ -176,11 +179,21 @@ def test_feature9_ven_clinical_priority_ranking(client, demo_headers):
     assert "N" in {s["ven_class"] for s in stockouts}
 
     # Verify Vital Medicine X (4d) appears before Essential Amoxicillin 500mg (3d) in active alerts
-    idx_mx = next(i for i, s in enumerate(active_alerts) if s["medicine_name"] == "Medicine X" and s["facility_code"] == "FAC-A")
-    idx_amox = next(i for i, s in enumerate(active_alerts) if s["medicine_name"] == "Amoxicillin 500mg" and s["facility_code"] == "FAC-A")
+    idx_mx = next(
+        i
+        for i, s in enumerate(active_alerts)
+        if s["medicine_name"] == "Medicine X" and s["facility_code"] == "FAC-A"
+    )
+    idx_amox = next(
+        i
+        for i, s in enumerate(active_alerts)
+        if s["medicine_name"] == "Amoxicillin 500mg" and s["facility_code"] == "FAC-A"
+    )
     assert idx_mx < idx_amox
 
-    recs = client.get("/api/transfers/recommendations", headers=demo_headers).json()["recommendations"]
+    recs = client.get("/api/transfers/recommendations", headers=demo_headers).json()[
+        "recommendations"
+    ]
     rec_ranks = [ven_order[r["ven_class"]] for r in recs]
     assert rec_ranks == sorted(rec_ranks)
 
@@ -210,7 +223,10 @@ def test_feature10_cold_chain_thermal_guardrail(client, demo_headers):
         },
     )
     assert blocked_cc.status_code == 400
-    assert "Thermal" in blocked_cc.json()["detail"] or "cold-chain" in blocked_cc.json()["detail"].lower()
+    assert (
+        "Thermal" in blocked_cc.json()["detail"]
+        or "cold-chain" in blocked_cc.json()["detail"].lower()
+    )
 
     # 2. Insulin Glargine (2C-8C) from FAC-C -> FAC-D (cold_chain_capable=1, but transit 4.5h > holdover 4.0h) -> BLOCKED
     blocked_hold = client.post(

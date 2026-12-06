@@ -45,7 +45,8 @@ def test_feature12_one_van_milk_run_optimizer(client, demo_headers):
 def test_feature13_disease_outbreak_and_seasonal_surge_forecaster(client, demo_headers):
     # Baseline Salbutamol at FAC-B: 12 units, 2.5/day -> 4.8 days
     before = next(
-        s for s in client.get("/api/stockouts", headers=demo_headers).json()["stockouts"]
+        s
+        for s in client.get("/api/stockouts", headers=demo_headers).json()["stockouts"]
         if s["facility_code"] == "FAC-B" and s["medicine_name"] == "Salbutamol"
     )
     assert before["surge_multiplier"] == 1.0
@@ -61,7 +62,8 @@ def test_feature13_disease_outbreak_and_seasonal_surge_forecaster(client, demo_h
     assert act.status_code == 200
 
     after = next(
-        s for s in client.get("/api/stockouts", headers=demo_headers).json()["stockouts"]
+        s
+        for s in client.get("/api/stockouts", headers=demo_headers).json()["stockouts"]
         if s["facility_code"] == "FAC-B" and s["medicine_name"] == "Salbutamol"
     )
     assert after["surge_multiplier"] == 1.75
@@ -80,15 +82,18 @@ def test_feature14_flood_and_roadblock_rerouter(client, demo_headers):
     )
     assert dis.status_code == 200
 
-    recs = client.get("/api/transfers/recommendations", headers=demo_headers).json()["recommendations"]
+    recs = client.get("/api/transfers/recommendations", headers=demo_headers).json()[
+        "recommendations"
+    ]
     med_x_rec = next(
-        r for r in recs
+        r
+        for r in recs
         if r["medicine_name"] == "Medicine X"
         and r["source_facility_code"] == "FAC-B"
         and r["target_facility_code"] == "FAC-A"
     )
     assert med_x_rec["rerouted"] is True
-    assert "FAC-B -> FAC-D -> FAC-A" == med_x_rec["route_path"]
+    assert med_x_rec["route_path"] == "FAC-B -> FAC-D -> FAC-A"
     assert med_x_rec["transit_hours"] == 5.5
 
 
@@ -96,7 +101,8 @@ def test_feature15_upcoming_surgery_and_ward_admission_planner(client, demo_head
     # Seeded Victoria Hospital Paracetamol IV has SURGERY (18 pts * 2.0 / 4 days = +9.0/day)
     stockouts = client.get("/api/stockouts", headers=demo_headers).json()["stockouts"]
     vic_pcm = next(
-        s for s in stockouts
+        s
+        for s in stockouts
         if s["facility_code"] == "FAC-A" and s["medicine_name"] == "Paracetamol IV"
     )
     assert vic_pcm["base_daily_rate"] == 3.0
@@ -123,7 +129,8 @@ def test_feature15_upcoming_surgery_and_ward_admission_planner(client, demo_head
     assert add_res.json()["extra_daily_rate"] == 4.0
 
     after = next(
-        s for s in client.get("/api/stockouts", headers=demo_headers).json()["stockouts"]
+        s
+        for s in client.get("/api/stockouts", headers=demo_headers).json()["stockouts"]
         if s["facility_code"] == "FAC-A" and s["medicine_name"] == "Paracetamol IV"
     )
     assert after["scheduled_extra_daily"] == 13.0

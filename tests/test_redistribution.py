@@ -7,7 +7,8 @@ def test_approve_and_dispatch_updates_sqlite_stocks_expiry_and_audit(client, dem
     recs = recs_res.json()["recommendations"]
 
     med_x_rec = next(
-        r for r in recs
+        r
+        for r in recs
         if r["medicine_name"] == "Medicine X"
         and r["source_facility_code"] == "FAC-B"
         and r["target_facility_code"] == "FAC-A"
@@ -37,8 +38,12 @@ def test_approve_and_dispatch_updates_sqlite_stocks_expiry_and_audit(client, dem
 
     # Re-fetch stockouts and verify live SQLite updates
     stockouts = client.get("/api/stockouts", headers=demo_headers).json()["stockouts"]
-    vic_mx = next(s for s in stockouts if s["facility_code"] == "FAC-A" and s["medicine_name"] == "Medicine X")
-    kcg_mx = next(s for s in stockouts if s["facility_code"] == "FAC-B" and s["medicine_name"] == "Medicine X")
+    vic_mx = next(
+        s for s in stockouts if s["facility_code"] == "FAC-A" and s["medicine_name"] == "Medicine X"
+    )
+    kcg_mx = next(
+        s for s in stockouts if s["facility_code"] == "FAC-B" and s["medicine_name"] == "Medicine X"
+    )
     assert vic_mx["current_stock"] == 27.0
     assert vic_mx["days_to_stockout"] == 21.6
     assert vic_mx["severity"] == "HEALTHY"

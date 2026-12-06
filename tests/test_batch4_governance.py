@@ -89,12 +89,20 @@ def test_feature18_supplier_delay_and_diversion_anomaly(client, demo_headers):
         json={"facility_id": fac_c["id"], "medicine_id": mx["id"], "daily_consumption_rate": 5.0},
     )
     anomalies = client.get("/api/dashboard", headers=demo_headers).json()["diversion_anomalies"]
-    assert any(a["facility_code"] == "FAC-C" and a["medicine_name"] == "Medicine X" for a in anomalies)
+    assert any(
+        a["facility_code"] == "FAC-C" and a["medicine_name"] == "Medicine X" for a in anomalies
+    )
 
 
 def test_feature19_and_20_challan_signoff_and_counterfactual(client, demo_headers):
-    recs = client.get("/api/transfers/recommendations", headers=demo_headers).json()["recommendations"]
-    mx_rec = next(r for r in recs if r["medicine_name"] == "Medicine X" and r["target_facility_code"] == "FAC-A")
+    recs = client.get("/api/transfers/recommendations", headers=demo_headers).json()[
+        "recommendations"
+    ]
+    mx_rec = next(
+        r
+        for r in recs
+        if r["medicine_name"] == "Medicine X" and r["target_facility_code"] == "FAC-A"
+    )
 
     app_res = client.post(
         "/api/transfers/approve",

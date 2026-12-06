@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import secrets
+from dataclasses import dataclass
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -28,6 +29,22 @@ DEFAULT_TRANSIT_HOURS = 4.0
 DEFAULT_HOLDOVER_HOURS = 8.0
 DEFAULT_DISTANCE_KM = 6.0
 MIN_VIABLE_EXPIRY_DAYS = 7
+PO_DEFAULT_EXPIRY_DAYS = 365
+
+
+@dataclass(frozen=True)
+class ThermalThresholds:
+    """Immutable 2C-8C cold-chain and heatwave threshold constants."""
+
+    min_fridge_c: float = 2.0
+    max_fridge_c: float = 8.0
+    critical_fridge_c: float = 10.0
+    heatwave_ambient_c: float = 35.0
+    default_fridge_c: float = 4.5
+    default_ambient_c: float = 29.0
+
+
+THERMAL_THRESHOLDS = ThermalThresholds()
 
 VEN_RANK: dict[str, int] = {"V": 0, "E": 1, "N": 2}
 VEN_LABELS: dict[str, str] = {"V": "Vital", "E": "Essential", "N": "Non-Essential"}
